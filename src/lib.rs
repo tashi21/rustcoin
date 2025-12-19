@@ -1,4 +1,4 @@
-pub mod finite_field;
+pub mod ecc;
 
 // Re-export commonly used types for convenience
-pub use finite_field::FieldElement;
+pub use ecc::FieldElement;

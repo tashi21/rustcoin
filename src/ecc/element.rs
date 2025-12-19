@@ -1,12 +1,15 @@
 use {
-    super::{FieldError, Result},
+    super::FieldError,
     num_bigint::{BigInt, BigUint, ToBigInt},
     num_traits::{Euclid, One, Zero},
     std::{
         ops::{Add, Div, Mul, Sub},
         rc::Rc,
+        result,
     },
 };
+
+type Result<T> = result::Result<T, FieldError>;
 
 #[derive(PartialEq, Eq, Debug, Clone)]
 pub struct FieldElement {
