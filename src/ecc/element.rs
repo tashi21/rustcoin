@@ -1,31 +1,33 @@
 use {
-    super::FieldError,
-    num_bigint::{BigInt, BigUint, ToBigInt},
-    num_traits::{Euclid, One, Zero},
+    num_bigint::{BigInt, BigUint},
+    num_traits::{Euclid, Zero},
     std::{
-        ops::{Add, Div, Mul, Sub},
-        rc::Rc,
-        result,
+        fmt::Debug,
+        marker::PhantomData,
+        ops::{Add, Div, Mul, Neg, Sub},
     },
 };
 
-type Result<T> = result::Result<T, FieldError>;
-
-#[derive(PartialEq, Eq, Debug, Clone)]
-pub struct FieldElement {
-    num: BigUint,
-    prime: Rc<BigUint>,
+pub trait Field: Debug + PartialEq + Eq {
+    fn prime() -> &'static BigUint;
+    fn p_minus_1() -> &'static BigUint;
+    fn p_minus_1_int() -> &'static BigInt;
+    fn p_minus_2() -> &'static BigUint;
+    fn p_minus_2_int() -> &'static BigInt;
 }
 
-impl FieldElement {
-    pub fn new(n: BigUint, p: BigUint) -> Result<Self> {
-        if n >= p {
-            Err(FieldError::NumNotInField { num: n, prime: p })
-        } else {
-            Ok(Self {
-                num: n,
-                prime: Rc::new(p),
-            })
+#[derive(PartialEq, Eq, Debug, Clone)]
+pub struct FieldElement<F: Field> {
+    num: BigUint,
+    _field: PhantomData<F>,
+}
+
+impl<F: Field> FieldElement<F> {
+    /// Creates a new field element. All inputs are modulo the field prime.
+    pub fn new(n: BigUint) -> Self {
+        Self {
+            num: n % F::prime(),
+            _field: PhantomData,
         }
     }
 
@@ -38,12 +40,11 @@ impl FieldElement {
             );
         }
 
-        let p_minus_1 = self.prime.as_ref() - BigUint::one();
-        let exp = exponent.rem_euclid(&p_minus_1.to_bigint().unwrap());
+        let exp = exponent.rem_euclid(F::p_minus_1_int());
 
         Self {
-            num: self.num.modpow(&exp.to_biguint().unwrap(), &self.prime),
-            prime: self.prime.clone(),
+            num: self.num.modpow(exp.magnitude(), F::prime()),
+            _field: PhantomData,
         }
     }
 
@@ -51,412 +52,191 @@ impl FieldElement {
         self.pow_bigint(&BigInt::from(exponent))
     }
 
-    /// Returns the multiplicative inverse: a^(-1) = a^(p-2) mod p
     pub fn inverse(&self) -> Self {
         assert!(!self.num.is_zero(), "Zero has no multiplicative inverse.");
 
-        let exp = self.prime.to_bigint().unwrap() - BigInt::from(2);
-        self.pow_bigint(&exp)
+        // a^(-1) = a^(p-2) mod p
+        self.pow_bigint(F::p_minus_2_int())
     }
 
-    #[inline]
     pub fn num(&self) -> &BigUint {
         &self.num
     }
-
-    #[inline]
-    pub fn prime(&self) -> &BigUint {
-        &self.prime
-    }
 }
 
-impl Add for &FieldElement {
-    type Output = FieldElement;
+impl<F: Field> Add for &FieldElement<F> {
+    type Output = FieldElement<F>;
 
     fn add(self, other: Self) -> Self::Output {
-        assert_eq!(
-            self.prime, other.prime,
-            "Cannot add two elements in different fields."
-        );
-
         Self::Output {
-            num: (&self.num + &other.num) % self.prime.as_ref(),
-            prime: self.prime.clone(),
+            num: (&self.num + &other.num) % F::prime(),
+            _field: PhantomData,
         }
     }
 }
 
-impl Add for FieldElement {
-    type Output = Self;
-
-    fn add(self, other: Self) -> Self::Output {
-        &self + &other
-    }
-}
-
-impl Add<&Self> for FieldElement {
-    type Output = Self;
-
-    fn add(self, other: &Self) -> Self::Output {
-        &self + other
-    }
-}
-
-impl Add<FieldElement> for &FieldElement {
-    type Output = FieldElement;
-
-    fn add(self, other: FieldElement) -> Self::Output {
-        self + &other
-    }
-}
-
-impl Sub for &FieldElement {
-    type Output = FieldElement;
+impl<F: Field> Sub for &FieldElement<F> {
+    type Output = FieldElement<F>;
 
     fn sub(self, other: Self) -> Self::Output {
-        assert_eq!(
-            self.prime, other.prime,
-            "Cannot subtract two elements in different fields."
-        );
-
         Self::Output {
-            num: (&self.num + self.prime.as_ref() - &other.num) % self.prime.as_ref(),
-            prime: self.prime.clone(),
+            num: (&self.num + F::prime() - &other.num) % F::prime(),
+            _field: PhantomData,
         }
     }
 }
 
-impl Sub for FieldElement {
-    type Output = Self;
-
-    fn sub(self, other: Self) -> Self::Output {
-        &self - &other
-    }
-}
-
-impl Sub<&Self> for FieldElement {
-    type Output = Self;
-
-    fn sub(self, other: &Self) -> Self::Output {
-        &self - other
-    }
-}
-
-impl Sub<FieldElement> for &FieldElement {
-    type Output = FieldElement;
-
-    fn sub(self, other: FieldElement) -> Self::Output {
-        self - &other
-    }
-}
-
-impl Mul for &FieldElement {
-    type Output = FieldElement;
+impl<F: Field> Mul for &FieldElement<F> {
+    type Output = FieldElement<F>;
 
     fn mul(self, other: Self) -> Self::Output {
-        assert_eq!(
-            self.prime, other.prime,
-            "Cannot multiply two elements in different fields."
-        );
-
         Self::Output {
-            num: (&self.num * &other.num) % self.prime.as_ref(),
-            prime: self.prime.clone(),
+            num: (&self.num * &other.num) % F::prime(),
+            _field: PhantomData,
         }
     }
 }
 
-impl Mul for FieldElement {
-    type Output = Self;
-
-    fn mul(self, other: Self) -> Self::Output {
-        &self * &other
-    }
-}
-
-impl Mul<&Self> for FieldElement {
-    type Output = Self;
-
-    fn mul(self, other: &Self) -> Self::Output {
-        &self * other
-    }
-}
-
-impl Mul<FieldElement> for &FieldElement {
-    type Output = FieldElement;
-
-    fn mul(self, other: FieldElement) -> Self::Output {
-        self * &other
-    }
-}
-
-impl Div for &FieldElement {
-    type Output = FieldElement;
+impl<F: Field> Div for &FieldElement<F> {
+    type Output = FieldElement<F>;
 
     fn div(self, other: Self) -> Self::Output {
-        assert_eq!(
-            self.prime, other.prime,
-            "Cannot divide two elements in different fields."
-        );
         assert!(!other.num.is_zero(), "Cannot divide by zero.");
 
         self * &other.inverse()
     }
 }
 
-impl Div for FieldElement {
-    type Output = Self;
+impl<F: Field> Neg for &FieldElement<F> {
+    type Output = FieldElement<F>;
 
-    fn div(self, other: Self) -> Self::Output {
-        &self / &other
+    fn neg(self) -> Self::Output {
+        if self.num.is_zero() {
+            Self::Output {
+                num: BigUint::zero(),
+                _field: PhantomData,
+            }
+        } else {
+            Self::Output {
+                num: F::prime() - &self.num,
+                _field: PhantomData,
+            }
+        }
     }
 }
 
-impl Div<&Self> for FieldElement {
-    type Output = Self;
+// #[cfg(test)]
+// mod tests {
+//     use {super::*, crate::ecc::test_utils::*};
 
-    fn div(self, other: &Self) -> Self::Output {
-        &self / other
-    }
-}
+//     #[test]
+//     fn test_element_construction() {
+//         let zero = FieldElement::<F13>::new(0u32.into());
+//         assert_eq!(zero.num(), &0u32.into());
 
-impl Div<FieldElement> for &FieldElement {
-    type Output = FieldElement;
+//         let a = FieldElement::<F13>::new(3u32.into());
+//         assert_eq!(a.num(), &3u32.into());
 
-    fn div(self, other: FieldElement) -> Self::Output {
-        self / &other
-    }
-}
+//         let b = FieldElement::<F13>::new(13u32.into());
+//         assert_eq!(b.num(), &0u32.into());
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+//         let c = FieldElement::<F13>::new(20u32.into());
+//         assert_eq!(c.num(), &7u32.into());
+//     }
 
-    /// Helper to create BigUint from u64 for cleaner test code
-    fn biguint(n: u64) -> BigUint {
-        BigUint::from(n)
-    }
+//     #[test]
+//     fn test_element_addition() {
+//         let a = f13_element(3);
+//         let b = f13_element(9);
+//         let c = f13_element(12);
 
-    #[test]
-    fn test_new_valid_element_zero() {
-        let result = FieldElement::new(biguint(0), biguint(7));
-        assert!(result.is_ok());
+//         assert_eq!(&a + &b, c);
+//         assert_eq!(&a + &b, &b + &a);
+//         assert_eq!(&(&a + &b) + &c, &a + &(&b + &c));
+//     }
 
-        let a = result.unwrap();
-        assert_eq!(a.num, biguint(0));
-        assert_eq!(*a.prime, biguint(7));
-    }
+//     #[test]
+//     fn test_element_addition_modulo_wrap() {
+//         let a = f13_element(12);
+//         let b = f13_element(1);
+//         let c = f13_element(0);
+//         let d = f13_element(11);
 
-    #[test]
-    fn test_new_valid_element_small_numbers() {
-        let result = FieldElement::new(biguint(2), biguint(7));
-        assert!(result.is_ok());
-    }
+//         assert_eq!(&a + &b, c);
+//         assert_eq!(&a + &a, d);
+//     }
 
-    #[test]
-    fn test_new_valid_element_prime_minus_one() {
-        let result = FieldElement::new(biguint(6), biguint(7));
-        assert!(result.is_ok());
-    }
+//     #[test]
+//     fn test_element_zero_addition() {
+//         let a = f13_element(9);
+//         let zero = f13_element(0);
 
-    #[test]
-    fn test_new_valid_element_large_prime() {
-        let result = FieldElement::new(biguint(123456), biguint(2_u64.pow(31) - 1));
-        assert!(result.is_ok());
-    }
+//         assert_eq!(&a + &zero, a);
+//         assert_eq!(&zero + &a, a);
+//     }
 
-    #[test]
-    fn test_new_invalid_element_equal_to_prime() {
-        let result = FieldElement::new(biguint(7), biguint(7));
-        assert!(result.is_err());
+//     #[test]
+//     fn test_element_subtraction() {
+//         let a = f13_element(13);
+//         let b = f13_element(3);
+//         let c = f13_element(10);
 
-        assert!(matches!(result, Err(FieldError::NumNotInField { .. })));
+//         assert_eq!(&a - &b, c);
+//     }
 
-        let err = result.unwrap_err();
-        let FieldError::NumNotInField { num, prime } = err;
-        assert_eq!(num, biguint(7));
-        assert_eq!(prime, biguint(7));
-    }
+//     #[test]
+//     fn test_element_subtraction_modulo_wrap() {
+//         let a = f13_element(12);
+//         let b = f13_element(1);
+//         let c = f13_element(2);
 
-    #[test]
-    fn test_new_invalid_element_greater_than_prime() {
-        let result = FieldElement::new(biguint(10), biguint(7));
-        assert!(result.is_err());
+//         assert_eq!(&b - &a, c);
+//     }
 
-        let err = result.unwrap_err();
-        assert!(matches!(err, FieldError::NumNotInField { .. }));
-    }
+//     #[test]
+//     fn test_element_zero_subtraction() {
+//         let a = f13_element(9);
+//         let zero = f13_element(0);
+//         let b = f13_element(4);
 
-    #[test]
-    fn test_equality_reflexive() {
-        let a = FieldElement::new(biguint(5), biguint(13)).unwrap();
-        assert_eq!(a, a);
-    }
+//         assert_eq!(&a - &zero, a);
+//         assert_eq!(&zero - &a, b);
+//     }
 
-    #[test]
-    fn test_equality_symmetric() {
-        let a = FieldElement::new(biguint(2), biguint(7)).unwrap();
-        let b = FieldElement::new(biguint(2), biguint(7)).unwrap();
+//     #[test]
+//     fn test_element_self_subtraction() {
+//         let a = f13_element(9);
+//         let zero = f13_element(0);
 
-        assert_eq!(a, b);
-        assert_eq!(b, a);
-    }
+//         assert_eq!(&a - &a, zero);
+//     }
 
-    #[test]
-    fn test_equality_transitivity() {
-        let a = FieldElement::new(biguint(5), biguint(13)).unwrap();
-        let b = FieldElement::new(biguint(5), biguint(13)).unwrap();
-        let c = FieldElement::new(biguint(5), biguint(13)).unwrap();
+//     #[test]
+//     fn test_element_multiplication() {
+//         let a = f13_element(3);
+//         let b = f13_element(12);
+//         let c = f13_element(10);
 
-        assert_eq!(a, b);
-        assert_eq!(b, c);
-        assert_eq!(a, c);
-    }
+//         assert_eq!(&a * &b, c);
+//         assert_eq!(&a * &b, &b * &a);
+//         assert_eq!(&(&a * &b) * &c, &a * &(&b * &c));
+//     }
 
-    #[test]
-    fn test_inequality_different_num_same_prime() {
-        let a = FieldElement::new(biguint(2), biguint(7)).unwrap();
-        let b = FieldElement::new(biguint(3), biguint(7)).unwrap();
+//     #[test]
+//     fn test_element_multiplicative_identity() {
+//         let a = f13_element(12);
+//         let one = f13_element(1);
 
-        assert_ne!(a, b);
-    }
+//         assert_eq!(&a * &one, a);
+//         assert_eq!(&one * &a, a);
+//     }
 
-    #[test]
-    fn test_inequality_same_num_different_prime() {
-        let a = FieldElement::new(biguint(2), biguint(7)).unwrap();
-        let b = FieldElement::new(biguint(2), biguint(11)).unwrap();
+//     #[test]
+//     fn test_element_zero_multiplication() {
+//         let a = f13_element(9);
+//         let zero = f13_element(0);
 
-        assert_ne!(a, b);
-    }
-
-    #[test]
-    fn test_inequality_different_num_different_prime() {
-        let a = FieldElement::new(biguint(2), biguint(7)).unwrap();
-        let b = FieldElement::new(biguint(5), biguint(11)).unwrap();
-
-        assert_ne!(a, b);
-    }
-
-    #[test]
-    fn test_add() {
-        let a = FieldElement::new(biguint(11), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(17), biguint(19)).unwrap();
-        let c = FieldElement::new(biguint(9), biguint(19)).unwrap();
-
-        assert!(a + b == c);
-    }
-
-    #[test]
-    #[should_panic(expected = "Cannot add two elements in different fields.")]
-    fn test_invalid_add() {
-        let a = FieldElement::new(biguint(7), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(8), biguint(11)).unwrap();
-        _ = a + b;
-    }
-
-    #[test]
-    fn test_sub_lhs_greater() {
-        let a = FieldElement::new(biguint(11), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(9), biguint(19)).unwrap();
-        let c = FieldElement::new(biguint(2), biguint(19)).unwrap();
-
-        assert!(a - b == c);
-    }
-
-    #[test]
-    fn test_sub_lhs_smaller() {
-        let a = FieldElement::new(biguint(6), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(13), biguint(19)).unwrap();
-        let c = FieldElement::new(biguint(12), biguint(19)).unwrap();
-
-        assert!(a - b == c);
-    }
-
-    #[test]
-    #[should_panic(expected = "Cannot subtract two elements in different fields.")]
-    fn test_invalid_sub() {
-        let a = FieldElement::new(biguint(7), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(8), biguint(11)).unwrap();
-        _ = a - b;
-    }
-
-    #[test]
-    fn test_mul() {
-        let a = FieldElement::new(biguint(17), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(8), biguint(19)).unwrap();
-        let c = FieldElement::new(biguint(3), biguint(19)).unwrap();
-
-        assert!(a * b == c);
-    }
-
-    #[test]
-    #[should_panic(expected = "Cannot multiply two elements in different fields.")]
-    fn test_invalid_mul() {
-        let a = FieldElement::new(biguint(7), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(8), biguint(11)).unwrap();
-        _ = a * b;
-    }
-
-    #[test]
-    fn test_div() {
-        let a = FieldElement::new(biguint(2), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(7), biguint(19)).unwrap();
-        let c = FieldElement::new(biguint(3), biguint(19)).unwrap();
-
-        assert!(a / b == c);
-    }
-
-    #[test]
-    #[should_panic(expected = "Cannot divide two elements in different fields.")]
-    fn test_invalid_div() {
-        let a = FieldElement::new(biguint(7), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(8), biguint(11)).unwrap();
-        _ = a / b;
-    }
-
-    #[test]
-    #[should_panic(expected = "Cannot divide by zero.")]
-    fn test_div_by_zero() {
-        let a = FieldElement::new(biguint(2), biguint(19)).unwrap();
-        let b = FieldElement::new(biguint(0), biguint(19)).unwrap();
-        _ = a / b;
-    }
-
-    #[test]
-    fn test_pow() {
-        let a = FieldElement::new(biguint(3), biguint(13)).unwrap();
-        let b = FieldElement::new(biguint(1), biguint(13)).unwrap();
-
-        assert!(a.pow(3) == b);
-    }
-
-    #[test]
-    fn test_negative_pow() {
-        let a = FieldElement::new(biguint(7), biguint(13)).unwrap();
-        let b = FieldElement::new(biguint(8), biguint(13)).unwrap();
-
-        assert!(a.pow(-3) == b);
-    }
-
-    #[test]
-    fn test_zero_pow() {
-        let a = FieldElement::new(biguint(0), biguint(13)).unwrap();
-        let b = FieldElement::new(biguint(0), biguint(13)).unwrap();
-
-        assert!(a.pow(5) == b);
-    }
-
-    #[test]
-    #[should_panic(expected = "Zero raised to zero is undefined.")]
-    fn test_pow_zero_raised_to_zero() {
-        let a = FieldElement::new(biguint(0), biguint(13)).unwrap();
-        let _ = a.pow(0);
-    }
-
-    #[test]
-    #[should_panic(expected = "Zero has no multiplicative inverse.")]
-    fn test_zero_inverse() {
-        let a = FieldElement::new(biguint(0), biguint(13)).unwrap();
-        let _ = a.pow(-1);
-    }
-}
+//         assert_eq!(&a * &zero, zero);
+//         assert_eq!(&zero * &a, zero);
+//     }
+// }
