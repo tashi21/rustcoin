@@ -1,5 +1,5 @@
 use {
-    super::{Curve, Field, FieldElement, Point},
+    crate::ecc::{Curve, Field, FieldElement, Point},
     num_bigint::BigUint,
     num_traits::{Num, One},
     std::sync::OnceLock,
