@@ -19,6 +19,7 @@ where
 {
     fn a() -> &'static FieldElement<F>;
     fn b() -> &'static FieldElement<F>;
+    fn g() -> &'static Point<F, Self>;
     fn order() -> &'static BigUint;
     fn cofactor() -> &'static BigUint;
 }
