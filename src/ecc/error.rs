@@ -1,13 +1,13 @@
 use thiserror::Error;
 
 #[derive(Debug, Error)]
-pub enum EccError {
-    #[error(transparent)]
-    Point(#[from] PointError),
-}
-
-#[derive(Debug, Error)]
 pub enum PointError {
-    // #[error("({}, {}) is not on the curve.", .x.num(), .y.num())]
-    // PointNotInCurve { x: FieldElement, y: FieldElement },
+    #[error("Point ({x}, {y}) is not on curve y² = x³ + {a}x + {b} for Field Prime {p}")]
+    NotOnCurve {
+        x: String,
+        y: String,
+        a: String,
+        b: String,
+        p: String,
+    },
 }
