@@ -3,7 +3,7 @@ mod error;
 mod point;
 
 pub use {
-    element::{Field, FieldElement},
+    element::{FieldElement, PrimeField},
     error::PointError,
     point::{Curve, Point},
 };

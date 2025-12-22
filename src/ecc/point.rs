@@ -1,10 +1,9 @@
-use num_bigint::BigUint;
-
 use {
     super::{
-        element::{Field, FieldElement},
+        element::{FieldElement, PrimeField},
         error::PointError,
     },
+    num_bigint::BigUint,
     num_traits::{One, Zero},
     std::{
         fmt::Debug,
@@ -15,7 +14,7 @@ use {
 
 pub trait Curve<F>: Debug + PartialEq + Eq + Clone
 where
-    F: Field + 'static,
+    F: PrimeField + 'static,
 {
     fn a() -> &'static FieldElement<F>;
     fn b() -> &'static FieldElement<F>;
@@ -27,7 +26,7 @@ where
 #[derive(PartialEq, Eq, Debug, Clone)]
 pub enum Point<F, C>
 where
-    F: Field + 'static,
+    F: PrimeField + 'static,
     C: Curve<F>,
 {
     Coordinate {
@@ -40,18 +39,18 @@ where
 
 impl<F, C> Point<F, C>
 where
-    F: Field + 'static,
+    F: PrimeField + 'static,
     C: Curve<F>,
 {
     pub fn new(x: FieldElement<F>, y: FieldElement<F>) -> Result<Self, PointError> {
-        let n = &(C::a() * &x) + C::b();
-        if y.pow(2) != &x.pow(3) + &n {
+        let rhs = &(&x.pow(3) + &(C::a() * &x)) + C::b();
+        if y.pow(2) != rhs {
             Err(PointError::NotOnCurve {
-                x: x.num().to_string(),
-                y: y.num().to_string(),
-                a: C::a().num().to_string(),
-                b: C::b().num().to_string(),
-                p: F::prime().to_string(),
+                x: x.num().clone(),
+                y: y.num().clone(),
+                a: C::a().num().clone(),
+                b: C::b().num().clone(),
+                p: F::prime().clone(),
             })
         } else {
             Ok(Self::Coordinate {
@@ -62,20 +61,24 @@ where
         }
     }
 
+    #[inline]
     /// Returns the point at infinity.
     pub fn infinity() -> Self {
         Self::Infinity(PhantomData)
     }
 
+    #[inline]
     /// Returns true if the point is the point at infinity.
     pub fn is_infinity(&self) -> bool {
         matches!(self, Self::Infinity(_))
     }
 
+    #[inline]
     pub fn is_in_prime_subgroup(&self) -> bool {
         (C::order() * self).is_infinity()
     }
 
+    #[inline]
     pub fn clear_cofactor(&self) -> Self {
         C::cofactor() * self
     }
@@ -83,7 +86,7 @@ where
 
 impl<F, C> Add for &Point<F, C>
 where
-    F: Field + 'static,
+    F: PrimeField + 'static,
     C: Curve<F>,
 {
     type Output = Point<F, C>;
@@ -133,31 +136,35 @@ where
 
 impl<F, C> Mul<&Point<F, C>> for &BigUint
 where
-    F: Field + 'static,
+    F: PrimeField + 'static,
     C: Curve<F>,
 {
     type Output = Point<F, C>;
 
     fn mul(self, other: &Point<F, C>) -> Self::Output {
-        let mut coefficient = self % C::order();
-        let mut current = other.clone();
-        let mut result = Point::infinity();
+        if other.is_infinity() {
+            Self::Output::infinity()
+        } else {
+            let mut coefficient = self % C::order();
+            let mut current = other.clone();
+            let mut result = Point::infinity();
 
-        while !coefficient.is_zero() {
-            if (&coefficient & BigUint::one()) == BigUint::one() {
-                result = &result + &current;
+            while !coefficient.is_zero() {
+                if (&coefficient & BigUint::one()) == BigUint::one() {
+                    result = &result + &current;
+                }
+                current = &current + &current;
+                coefficient >>= 1;
             }
-            current = &current + &current;
-            coefficient >>= 1;
-        }
 
-        result
+            result
+        }
     }
 }
 
 impl<F, C> Neg for &Point<F, C>
 where
-    F: Field + 'static,
+    F: PrimeField + 'static,
     C: Curve<F>,
 {
     type Output = Point<F, C>;
@@ -173,103 +180,3 @@ where
         }
     }
 }
-
-// #[cfg(test)]
-// mod tests {
-//     use {
-//         super::*,
-//         num_bigint::{BigInt, BigUint},
-//         std::str::FromStr,
-//     };
-
-//     #[derive(Debug, PartialEq, Eq, Clone)]
-//     struct TestField;
-
-//     impl Field for TestField {
-//         fn prime() -> &'static BigUint {
-//             static P: std::sync::LazyLock<BigUint> =
-//                 std::sync::LazyLock::new(|| BigUint::from_str("223").unwrap());
-//             &P
-//         }
-
-//         fn p_minus_1() -> &'static BigUint {
-//             static P_MINUS_1: std::sync::LazyLock<BigUint> =
-//                 std::sync::LazyLock::new(|| BigUint::from_str("222").unwrap());
-//             &P_MINUS_1
-//         }
-
-//         fn p_minus_1_int() -> &'static BigInt {
-//             static P_MINUS_1_INT: std::sync::LazyLock<BigInt> =
-//                 std::sync::LazyLock::new(|| BigInt::from_str("222").unwrap());
-//             &P_MINUS_1_INT
-//         }
-
-//         fn p_minus_2() -> &'static BigUint {
-//             static P_MINUS_2: std::sync::LazyLock<BigUint> =
-//                 std::sync::LazyLock::new(|| BigUint::from_str("221").unwrap());
-//             &P_MINUS_2
-//         }
-
-//         fn p_minus_2_int() -> &'static BigInt {
-//             static P_MINUS_2_INT: std::sync::LazyLock<BigInt> =
-//                 std::sync::LazyLock::new(|| BigInt::from_str("221").unwrap());
-//             &P_MINUS_2_INT
-//         }
-//     }
-
-//     #[derive(Debug, PartialEq, Eq, Clone)]
-//     struct TestCurve;
-
-//     impl Curve<TestField> for TestCurve {
-//         fn a() -> &'static FieldElement<TestField> {
-//             static A: std::sync::LazyLock<FieldElement<TestField>> =
-//                 std::sync::LazyLock::new(|| FieldElement::<TestField>::new(BigUint::from(0u32)));
-//             &A
-//         }
-
-//         fn b() -> &'static FieldElement<TestField> {
-//             static B: std::sync::LazyLock<FieldElement<TestField>> =
-//                 std::sync::LazyLock::new(|| FieldElement::<TestField>::new(BigUint::from(7u32)));
-//             &B
-//         }
-
-//         fn order() -> &'static BigUint {
-//             BigUint::zero()
-//         }
-//     }
-
-//     #[test]
-//     fn test_point_on_curve() {
-//         let x = FieldElement::<TestField>::new(BigUint::from(192u32));
-//         let y = FieldElement::<TestField>::new(BigUint::from(105u32));
-
-//         let point = Point::<TestField, TestCurve>::new(x, y);
-//         assert!(point.is_ok());
-//     }
-
-//     #[test]
-//     fn test_point_not_on_curve() {
-//         let x = FieldElement::<TestField>::new(BigUint::from(200u32));
-//         let y = FieldElement::<TestField>::new(BigUint::from(119u32));
-
-//         let point = Point::<TestField, TestCurve>::new(x, y);
-//         assert!(point.is_err());
-//     }
-
-//     #[test]
-//     fn test_point_addition() {
-//         let x = FieldElement::<TestField>::new(BigUint::from(192u32));
-//         let y = FieldElement::<TestField>::new(BigUint::from(105u32));
-//         let point1 = Point::<TestField, TestCurve>::new(x, y).unwrap();
-
-//         let x = FieldElement::<TestField>::new(BigUint::from(17u32));
-//         let y = FieldElement::<TestField>::new(BigUint::from(56u32));
-//         let point2 = Point::<TestField, TestCurve>::new(x, y).unwrap();
-
-//         let x = FieldElement::<TestField>::new(BigUint::from(170u32));
-//         let y = FieldElement::<TestField>::new(BigUint::from(142u32));
-//         let point3 = Point::<TestField, TestCurve>::new(x, y).unwrap();
-
-//         assert_eq!(&point1 + &point2, point3);
-//     }
-// }

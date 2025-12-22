@@ -1,7 +1,5 @@
-use num_bigint::ToBigInt;
-
 use {
-    num_bigint::{BigInt, BigUint},
+    num_bigint::{BigInt, BigUint, ToBigInt},
     num_traits::{Euclid, One, Zero},
     std::{
         fmt::Debug,
@@ -10,14 +8,14 @@ use {
     },
 };
 
-pub trait Field: Debug + PartialEq + Eq + Clone {
+pub trait PrimeField: Debug + PartialEq + Eq + Clone {
     fn prime() -> &'static BigUint;
 }
 
 #[derive(PartialEq, Eq, Debug, Clone)]
 pub struct FieldElement<F>
 where
-    F: Field,
+    F: PrimeField,
 {
     num: BigUint,
     _field: PhantomData<F>,
@@ -25,7 +23,7 @@ where
 
 impl<F> FieldElement<F>
 where
-    F: Field,
+    F: PrimeField,
 {
     /// Creates a new field element. All inputs are modulo the field prime.
     pub fn new(n: BigUint) -> Self {
@@ -42,26 +40,32 @@ where
                 exponent > &BigInt::zero(),
                 "Zero has no multiplicative inverse."
             );
-        }
-        let val = F::prime().to_bigint().unwrap() - BigInt::one();
-        let exp = exponent.rem_euclid(&val);
-        Self {
-            num: self.num.modpow(exp.magnitude(), F::prime()),
-            _field: PhantomData,
+            Self {
+                num: BigUint::zero(),
+                _field: PhantomData,
+            }
+        } else {
+            let m = F::prime().to_bigint().unwrap() - BigInt::one();
+            let exp = exponent.rem_euclid(&m);
+            Self {
+                num: self.num.modpow(exp.magnitude(), F::prime()),
+                _field: PhantomData,
+            }
         }
     }
 
-    pub fn pow(&self, exponent: i64) -> Self {
+    pub fn pow(&self, exponent: isize) -> Self {
         self.pow_bigint(&BigInt::from(exponent))
     }
 
     pub fn inverse(&self) -> Self {
         assert!(!self.num.is_zero(), "Zero has no multiplicative inverse.");
         // a^(-1) = a^(p-2)mod p
-        let val = F::prime().to_bigint().unwrap() - BigInt::from(2);
-        self.pow_bigint(&val)
+        let exp = F::prime().to_bigint().unwrap() - BigInt::from(2);
+        self.pow_bigint(&exp)
     }
 
+    #[inline]
     pub fn num(&self) -> &BigUint {
         &self.num
     }
@@ -69,7 +73,7 @@ where
 
 impl<F> Add for &FieldElement<F>
 where
-    F: Field,
+    F: PrimeField,
 {
     type Output = FieldElement<F>;
 
@@ -83,7 +87,7 @@ where
 
 impl<F> Sub for &FieldElement<F>
 where
-    F: Field,
+    F: PrimeField,
 {
     type Output = FieldElement<F>;
 
@@ -97,7 +101,7 @@ where
 
 impl<F> Mul for &FieldElement<F>
 where
-    F: Field,
+    F: PrimeField,
 {
     type Output = FieldElement<F>;
 
@@ -111,7 +115,7 @@ where
 
 impl<F> Div for &FieldElement<F>
 where
-    F: Field,
+    F: PrimeField,
 {
     type Output = FieldElement<F>;
 
@@ -124,7 +128,7 @@ where
 
 impl<F> Neg for &FieldElement<F>
 where
-    F: Field,
+    F: PrimeField,
 {
     type Output = FieldElement<F>;
 
