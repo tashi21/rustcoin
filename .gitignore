@@ -61,3 +61,4 @@ Cargo.lock
 ### Custom ###
 Programming Bitcoin by Jimmy Song.pdf
 codebook.toml
+benches/bench.rs
