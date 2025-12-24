@@ -63,7 +63,7 @@ impl Curve<S256Field> for S256Curve {
 pub type S256Point = Point<S256Field, S256Curve>;
 
 impl S256Point {
-    pub fn verify(&self, z: BigUint, signature: Signature) -> bool {
+    pub fn verify(&self, z: &BigUint, signature: Signature) -> bool {
         match self {
             S256Point::Infinity(_) => false,
             S256Point::Coordinate { .. } => {

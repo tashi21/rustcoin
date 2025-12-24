@@ -1,3 +1,5 @@
+use hex::encode;
+
 use {
     super::{S256Curve, S256Point, Signature},
     crate::{
@@ -31,7 +33,7 @@ impl PrivateKey {
     }
 
     pub fn hex(&self) -> String {
-        format!("{:X}", self.secret)
+        encode(self.secret.to_bytes_be())
     }
 
     #[inline]
@@ -109,9 +111,9 @@ impl PrivateKey {
         let s = ((z + &r * &self.secret) * k_inv) % S256Curve::order();
 
         if s > S256Curve::order() >> 1 {
-            Signature::new(r, S256Curve::order() - s).unwrap()
+            Signature::new(&r, &(S256Curve::order() - s)).unwrap()
         } else {
-            Signature::new(r, s).unwrap()
+            Signature::new(&r, &s).unwrap()
         }
     }
 

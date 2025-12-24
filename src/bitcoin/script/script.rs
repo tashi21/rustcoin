@@ -114,6 +114,11 @@ impl Script {
         result.extend_from_slice(&raw);
         result
     }
+
+    #[inline]
+    pub fn commands(&self) -> &Vec<Command> {
+        &self.commands
+    }
 }
 
 impl Add for Script {

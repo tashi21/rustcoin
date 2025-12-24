@@ -14,15 +14,18 @@ pub struct Signature {
 }
 
 impl Signature {
-    pub fn new(r: BigUint, s: BigUint) -> Result<Self, SignatureError> {
-        if r.is_zero() || &r >= S256Curve::order() {
-            Err(SignatureError::InvalidScalar("r".into(), r))
-        } else if s.is_zero() || &s >= S256Curve::order() {
-            Err(SignatureError::InvalidScalar("s".into(), s))
-        } else if s > (S256Curve::order() >> 1) {
+    pub fn new(r: &BigUint, s: &BigUint) -> Result<Self, SignatureError> {
+        if r.is_zero() || r >= S256Curve::order() {
+            Err(SignatureError::InvalidScalar("r".into(), r.clone()))
+        } else if s.is_zero() || s >= S256Curve::order() {
+            Err(SignatureError::InvalidScalar("s".into(), s.clone()))
+        } else if s > &(S256Curve::order() >> 1) {
             Err(SignatureError::VulnerableSignature)
         } else {
-            Ok(Self { r, s })
+            Ok(Self {
+                r: r.clone(),
+                s: s.clone(),
+            })
         }
     }
 
@@ -98,8 +101,8 @@ impl Signature {
         }
 
         Signature::new(
-            BigUint::from_bytes_be(&der[r_start..r_end]),
-            BigUint::from_bytes_be(&der[s_start..s_end]),
+            &BigUint::from_bytes_be(&der[r_start..r_end]),
+            &BigUint::from_bytes_be(&der[s_start..s_end]),
         )
     }
 
