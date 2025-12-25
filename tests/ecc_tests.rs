@@ -1,4 +1,5 @@
 mod common;
+
 use common::ecc_helpers::*;
 
 #[test]

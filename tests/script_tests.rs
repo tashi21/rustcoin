@@ -1,8 +1,6 @@
 mod common;
 
-use std::io::Cursor;
-
-use {hex::decode, rustcoin::bitcoin::*};
+use {hex::decode, rustcoin::bitcoin::*, std::io::Cursor};
 
 #[test]
 fn test_parse() {
