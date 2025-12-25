@@ -66,4 +66,24 @@ impl Input {
             .script_pubkey()
             .clone())
     }
+
+    #[inline]
+    pub fn prev_tx_id(&self) -> &[u8; 32] {
+        &self.prev_tx_id
+    }
+
+    #[inline]
+    pub fn prev_index(&self) -> u32 {
+        self.prev_index
+    }
+
+    #[inline]
+    pub fn script_sig(&self) -> &Script {
+        &self.script_sig
+    }
+
+    #[inline]
+    pub fn sequence(&self) -> u32 {
+        self.sequence
+    }
 }
