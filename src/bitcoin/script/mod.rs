@@ -1,4 +1,5 @@
 mod error;
+mod opcode;
 #[allow(clippy::module_inception)]
 mod script;
 

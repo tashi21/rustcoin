@@ -4,6 +4,7 @@ use {
     num_traits::ToPrimitive,
     num_traits::Zero,
     ripemd::Ripemd160,
+    sha1::Sha1,
     sha2::{Digest, Sha256},
     std::io::{Read, Result},
 };
@@ -20,6 +21,27 @@ pub fn hash256(data: &[u8]) -> [u8; 32] {
 pub fn hash160(data: &[u8]) -> [u8; 20] {
     let hash = Ripemd160::digest(Sha256::digest(data));
     let mut out = [0u8; 20];
+    out.copy_from_slice(&hash);
+    out
+}
+
+pub fn ripemd160(data: &[u8]) -> [u8; 20] {
+    let hash = Ripemd160::digest(data);
+    let mut out = [0u8; 20];
+    out.copy_from_slice(&hash);
+    out
+}
+
+pub fn sha1(data: &[u8]) -> [u8; 20] {
+    let hash = Sha1::digest(data);
+    let mut out = [0u8; 20];
+    out.copy_from_slice(&hash);
+    out
+}
+
+pub fn sha256(data: &[u8]) -> [u8; 32] {
+    let hash = Sha1::digest(data);
+    let mut out = [0u8; 32];
     out.copy_from_slice(&hash);
     out
 }
@@ -111,4 +133,53 @@ pub fn encode_varint(num: u64) -> Vec<u8> {
             v
         }
     }
+}
+
+pub fn encode_num(num: i64) -> Vec<u8> {
+    let mut result = Vec::new();
+
+    if num == 0 {
+        return result;
+    }
+
+    let mut abs_num = num.unsigned_abs();
+    while abs_num > 0 {
+        result.push((abs_num & 0xff) as u8);
+        abs_num >>= 8;
+    }
+
+    if result.last().unwrap() & 0x80 != 0 {
+        if num < 0 {
+            result.push(0x80);
+        } else {
+            result.push(0x00);
+        }
+    } else if num < 0 {
+        let last = result.last_mut().unwrap();
+        *last |= 0x80;
+    }
+
+    result
+}
+
+pub fn decode_num(element: &[u8]) -> i64 {
+    let mut result: i64 = 0;
+    if element.is_empty() {
+        return result;
+    }
+
+    let last = *element.last().unwrap();
+    let negative = (last & 0x80) != 0;
+    if negative {
+        result = (last & 0x7f) as i64;
+    } else {
+        result = last as i64;
+    }
+
+    for &b in element[..element.len() - 1].iter().rev() {
+        result <<= 8;
+        result |= b as i64;
+    }
+
+    if negative { -result } else { result }
 }

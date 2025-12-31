@@ -1,16 +1,15 @@
 use {
+    super::error::ScriptResult,
     crate::bitcoin::{
         script::error::ScriptError,
         utils::{encode_varint, read_varint},
     },
-    std::{io::Read, ops::Add, result::Result},
+    std::{io::Read, ops::Add},
 };
-
-pub type ScriptResult<T> = Result<T, ScriptError>;
 
 #[derive(Debug, Clone)]
 pub enum Command {
-    Op(u8),
+    OpCode(u8),
     Element(Vec<u8>),
 }
 
@@ -41,9 +40,9 @@ impl Script {
                     count += n;
                 }
                 76 => {
-                    let mut len = [0u8; 1];
-                    reader.read_exact(&mut len)?;
-                    let data_len = len[0] as usize;
+                    let mut data_len = [0u8; 1];
+                    reader.read_exact(&mut data_len)?;
+                    let data_len = data_len[0] as usize;
 
                     let mut data = vec![0u8; data_len];
                     reader.read_exact(&mut data)?;
@@ -52,9 +51,9 @@ impl Script {
                     count += 1 + data_len;
                 }
                 77 => {
-                    let mut len = [0u8; 2];
-                    reader.read_exact(&mut len)?;
-                    let data_len = u16::from_le_bytes(len) as usize;
+                    let mut data_len = [0u8; 2];
+                    reader.read_exact(&mut data_len)?;
+                    let data_len = u16::from_le_bytes(data_len) as usize;
 
                     let mut data = vec![0u8; data_len];
                     reader.read_exact(&mut data)?;
@@ -62,9 +61,21 @@ impl Script {
                     commands.push(Command::Element(data));
                     count += 2 + data_len;
                 }
-                op => {
-                    commands.push(Command::Op(op));
+                78 => {
+                    let mut data_len = [0u8; 4];
+                    reader.read_exact(&mut data_len)?;
+                    let data_len = u32::from_le_bytes(data_len) as usize;
+
+                    let mut data = vec![0u8; data_len];
+                    reader.read_exact(&mut data)?;
+
+                    commands.push(Command::Element(data));
+                    count += 4 + data_len;
                 }
+                101 | 102 | 126..=129 | 131..=134 | 141 | 142 | 149..=153 => {
+                    return Err(ScriptError::DisabledOpCode(current_byte));
+                }
+                op => commands.push(Command::OpCode(op)),
             }
         }
 
@@ -83,7 +94,7 @@ impl Script {
 
         for cmd in &self.commands {
             match cmd {
-                Command::Op(op) => out.push(*op),
+                Command::OpCode(op) => out.push(*op),
                 Command::Element(data) => {
                     let len = data.len();
                     match len {
