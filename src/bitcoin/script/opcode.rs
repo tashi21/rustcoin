@@ -206,7 +206,9 @@ impl OpCode {
             Op14 => Ok(op_14(ctx)),
             Op15 => Ok(op_15(ctx)),
             Op16 => Ok(op_16(ctx)),
-            OpNop => Ok(op_nop(ctx)),
+            OpNop | OpNop1 | OpNop4 | OpNop5 | OpNop6 | OpNop7 | OpNop8 | OpNop9 | OpNop10 => {
+                Ok(op_nop(ctx))
+            }
             OpVer => Ok(op_return(ctx)),
             OpIf => Ok(op_if(ctx)),
             OpNotIf => Ok(op_notif(ctx)),
@@ -217,7 +219,17 @@ impl OpCode {
                 "OP_ENDIF encountered without preceding OP_IF/OP_NOTIF".to_owned(),
             )),
             OpVerify => Ok(op_verify(ctx)),
-            OpRet => Ok(op_return(ctx)),
+            OpRet | OpRes1 | OpRes2 | OpRet187 | OpRet188 | OpRet189 | OpRet190 | OpRet191
+            | OpRet192 | OpRet193 | OpRet194 | OpRet195 | OpRet196 | OpRet197 | OpRet198
+            | OpRet199 | OpRet200 | OpRet201 | OpRet202 | OpRet203 | OpRet204 | OpRet205
+            | OpRet206 | OpRet207 | OpRet208 | OpRet209 | OpRet210 | OpRet211 | OpRet212
+            | OpRet213 | OpRet214 | OpRet215 | OpRet216 | OpRet217 | OpRet218 | OpRet219
+            | OpRet220 | OpRet221 | OpRet222 | OpRet223 | OpRet224 | OpRet225 | OpRet226
+            | OpRet227 | OpRet228 | OpRet229 | OpRet230 | OpRet231 | OpRet232 | OpRet233
+            | OpRet234 | OpRet235 | OpRet236 | OpRet237 | OpRet238 | OpRet239 | OpRet240
+            | OpRet241 | OpRet242 | OpRet243 | OpRet244 | OpRet245 | OpRet246 | OpRet247
+            | OpRet248 | OpRet249 | OpRet250 | OpRet251 | OpRet252 | OpRet253 | OpRet254
+            | OpInvalidCode => Ok(op_return(ctx)),
             OpToAltStack => Ok(op_toaltstack(ctx)),
             OpFromAltStack => Ok(op_fromaltstack(ctx)),
             Op2Drop => Ok(op_2drop(ctx)),
@@ -240,8 +252,6 @@ impl OpCode {
             OpSize => Ok(op_size(ctx)),
             OpEq => Ok(op_equal(ctx)),
             OpEqVerify => Ok(op_equalverify(ctx)),
-            OpRes1 => Ok(op_return(ctx)),
-            OpRes2 => Ok(op_return(ctx)),
             Op1Add => Ok(op_1add(ctx)),
             Op1Sub => Ok(op_1sub(ctx)),
             OpNeg => Ok(op_negate(ctx)),
@@ -267,7 +277,14 @@ impl OpCode {
             OpSha256 => Ok(op_sha256(ctx)),
             OpHash160 => Ok(op_hash160(ctx)),
             OpHash256 => Ok(op_hash256(ctx)),
-            _ => todo!(),
+            OpCodeSeparator => todo!(),
+            OpCheckSig => todo!(),
+            OpCheckSigVerify => todo!(),
+            OpCheckMultiSig => todo!(),
+            OpCheckMultiSigVerify => todo!(),
+            OpCheckLocktimeVerify => todo!(),
+            OpCheckSequenceVerify => todo!(),
+            OpCheckSigAdd => todo!(),
         }
     }
 }

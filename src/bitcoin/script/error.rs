@@ -8,6 +8,9 @@ pub enum ScriptError {
     #[error("Encountered disabled opcode {0}.")]
     DisabledOpCode(u8),
 
+    #[error("Invalid opcode {0}.")]
+    InvalidOpCode(u8),
+
     #[error("Script evaluation error: {0}.")]
     EvaluationError(String),
 
